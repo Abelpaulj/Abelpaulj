@@ -1,0 +1,18 @@
+# OAuth credentials: never commit. Use GitHub Secrets.
+token.json
+token*.json
+token.pickle
+client_secret*.json
+client_secrets*.json
+credentials*.json
+*.env
+.env*
+!.env.example
+
+# Render outputs
+out/
+*.mp4
+
+__pycache__/
+*.pyc
+.DS_Store
