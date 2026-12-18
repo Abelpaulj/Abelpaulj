@@ -1,0 +1,63 @@
+name: Narrate script (own voice)
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "Path to the script .txt in this repo (one sentence per line)"
+        required: true
+      retakes:
+        description: "Max retakes per line when Whisper hears a mismatch"
+        default: "3"
+  workflow_call:
+    inputs:
+      script: { type: string, required: true }
+      retakes: { type: string, default: "3" }
+
+permissions:
+  contents: read
+
+jobs:
+  narrate:
+    runs-on: ubuntu-latest        # 4 vCPU, 16 GB on public repos; CPU only
+    timeout-minutes: 180
+    env:
+      HF_HUB_DISABLE_XET: "1"
+      NARRATION_CACHE: ~/.cache/narration
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: tools/narration/requirements.txt }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pip install -r tools/narration/requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/narration
+          key: narration-models-d21799b-whisper-small-en
+
+      # The reference clip is the owner's voice: it lives in private Drive, never in this public repo.
+      - name: Fetch voice reference from Drive
+        env:
+          DRIVE_CLIENT_ID: ${{ secrets.DRIVE_CLIENT_ID }}
+          DRIVE_CLIENT_SECRET: ${{ secrets.DRIVE_CLIENT_SECRET }}
+          DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+        run: python tools/narration/drive_io.py fetch "${{ secrets.VOICE_REF_FILE_ID }}" "$RUNNER_TEMP/ref.wav"
+
+      - name: Narrate
+        run: python tools/narration/narrate.py "${{ inputs.script }}" "$RUNNER_TEMP/ref.wav" "$RUNNER_TEMP/out" --retakes "${{ inputs.retakes }}"
+
+      # No upload-artifact: artifacts of a public repo can be downloaded by any signed-in GitHub user.
+      - name: Upload narration to Drive
+        env:
+          DRIVE_CLIENT_ID: ${{ secrets.DRIVE_CLIENT_ID }}
+          DRIVE_CLIENT_SECRET: ${{ secrets.DRIVE_CLIENT_SECRET }}
+          DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+        run: |
+          python tools/narration/drive_io.py upload "${{ secrets.NARRATION_DRIVE_FOLDER_ID }}" \
+            "$RUNNER_TEMP/out/narration.wav" "$RUNNER_TEMP/out/narration.srt" "$RUNNER_TEMP/out/report.json"
+
+      - name: Remove voice reference
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ref.wav"
