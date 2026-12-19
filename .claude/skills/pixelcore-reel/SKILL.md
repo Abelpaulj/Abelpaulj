@@ -17,9 +17,9 @@ Upstream: xikhar/pixelcore @ 8c77ab4 (MIT) in `third_party/pixelcore`. Read `ski
 2. Copy `tools/reels/examples/pixelcore-creep/brief.json` and `main.js` over the new project's files, edit the brief, then
    `node .../refkit.mjs plan --brief brief.json --out plan.json` (fix its PLAN: lines).
 3. Look: `node .../shot.mjs index.html --out shots/first.png --view final,light --scale 2`
-4. Record: `node .../record.mjs "index.html?T=21&on=6.4,7.75,8.96" --out clips/film.mp4 --seconds 21 --fps 30 --mode step --upscale 6`
+4. Record with `python tools/reels/pxrec.py "http://localhost:$PX_PORT/index.html?T=21&on=6.4,7.75,8.96" film.mp4 21 6` (6 fps held steps, nearest-neighbour upscale to 1080x1920). The upstream `record.mjs` was too slow in the cloud (over 2 hours for 21 s).
 5. `python tools/reels/finish.py clips/film.mp4 narration.srt narration.wav reel.mp4`
 
 ## Known limits
-- Slowest of the four in CI: software WebGL2 records about 5-10 s per frame at 1080x1920 output. Record at 15 fps or the art size and upscale with ffmpeg if time matters.
+- Slowest of the four in CI: software WebGL2 takes about 11 s per frame even at 180x320. A 21 s reel at 6 fps took 25 minutes.
 - People need the figure kit (`references/characters.md`); the example uses none.
